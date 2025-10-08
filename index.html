@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>可爱迷宫寻字（小兔 + 自动音乐 + 漂浮）</title>
+<style>
+:root{--gap:6px}
+body{font-family:"Comic Sans MS","Noto Sans SC","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;margin:0;padding:20px;background:linear-gradient(180deg,#c9f1ff 0%,#fff5f8 100%);}
+header{width:100%;max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:22px;color:#ff6b81;margin:0;text-shadow:0 1px 0 #fff}
+.board{background:linear-gradient(180deg,#fff,#fff7fb);padding:16px;border-radius:18px;border:4px solid #ffd6e0;box-shadow:0 8px 24px rgba(0,0,0,0.08);display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+.grid{display:grid;grid-template-columns:repeat(8,1fr);grid-auto-rows:1fr;gap:var(--gap);background:transparent;padding:8px;border-radius:12px;width:100%;max-width:480px;aspect-ratio:1/1}
+.cell{display:flex;align-items:center;justify-content:center;border-radius:10px;cursor:pointer;font-size:20px;user-select:none;background:#fbfbff;transition:transform .15s,background .25s}
+.cell:hover{transform:scale(1.08)}
+.cell[data-state="normal"]{background:#f6f8ff}
+.cell[data-state="correct"]{background:#fff47a;transform:scale(1.06);box-shadow:0 0 12px rgba(255,214,85,0.6) inset}
+.cell[data-state="found"]{background:#ffd86b;font-weight:700}
+.cell[data-state="wrong"]{background:#ffc6c6}
+.sidebar{width:100%;max-width:480px;margin-top:12px}
+.words{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.words li{list-style:none;padding:6px 10px;border-radius:8px;font-size:18px;color:#444;background:#ffe6f0;transition:0.3s}
+.words li.done{color:#fff;background:#4b8f6b;text-decoration:line-through;font-weight:700}
+.rabbit-wrap{width:120px;height:120px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.rabbit{width:100px;height:100px;transform-origin:center;animation:hop 2s infinite ease-in-out}
+@keyframes hop{0%{transform:translateY(0)}50%{transform:translateY(-8px)}100%{transform:translateY(0)}}
+.float-wrap{position:fixed;left:8%;top:18%;pointer-events:none}
+.butterfly{position:absolute;width:36px;height:36px;opacity:0.95;will-change:transform,opacity;}
+.b1{left:10px;animation:floatX 8s linear infinite;animation-delay:0s}
+.b2{left:60px;animation:floatX 10s linear infinite;animation-delay:2s}
+.b3{left:110px;animation:floatX 12s linear infinite;animation-delay:4s}
+@keyframes floatX{0%{transform:translateY(0) translateX(0) rotate(0) scale(0.9)}25%{transform:translateY(-30px) translateX(10px) rotate(10deg) scale(1)}50%{transform:translateY(-60px) translateX(0) rotate(-8deg) scale(0.9)}75%{transform:translateY(-30px) translateX(-10px) rotate(8deg) scale(1)}100%{transform:translateY(0) translateX(0) rotate(0) scale(0.9)}}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{padding:6px 10px;border-radius:10px;border:0;background:#ff8fb1;color:#fff;cursor:pointer}
+.btn.secondary{background:#ffd166;color:#2d2d2d}
+footer{margin-top:14px;font-size:14px;color:#666;text-align:center}
+@media (max-width:740px){.board{flex-direction:column;align-items:center}.sidebar{min-width:unset}}
+</style>
+</head>
+<body>
+<header>
+<h1>🌈 迷宫寻字乐园（一年级）</h1>
+<div class="controls">
+<button id="musicBtn" class="btn">停止音乐</button>
+<button id="muteBtn" class="btn secondary">静音</button>
+<button id="resetBtn" class="btn">重置</button>
+</div>
+</header>
+
+<div class="board">
+<div style="display:flex;flex-direction:column;align-items:center">
+<div class="rabbit-wrap" aria-hidden="true">
+<svg class="rabbit" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+<g>
+<ellipse cx="64" cy="70" rx="36" ry="30" fill="#fff" stroke="#ffd6e0" stroke-width="3"/>
+<circle cx="48" cy="52" r="12" fill="#fff" stroke="#ffd6e0" stroke-width="3"/>
+<circle cx="80" cy="52" r="12" fill="#fff" stroke="#ffd6e0" stroke-width="3"/>
+<rect x="44" y="16" width="12" height="36" rx="6" fill="#ffeef6" stroke="#ffd6e0" stroke-width="2" transform="rotate(-12 50 32)"/>
+<rect x="72" y="16" width="12" height="36" rx="6" fill="#ffeef6" stroke="#ffd6e0" stroke-width="2" transform="rotate(12 78 32)"/>
+<circle cx="56" cy="72" r="3" fill="#ff6b81"/>
+<circle cx="72" cy="72" r="3" fill="#ff6b81"/>
+<path d="M60 84 q4 6 8 0" stroke="#ff6b81" stroke-width="2" fill="none" stroke-linecap="round"/>
+</g>
+</svg>
+</div>
+<div id="grid" class="grid" role="application" aria-label="字母网格"></div>
+</div>
+<aside class="sidebar">
+<ul class="words" id="wordList"></ul>
+</aside>
+</div>
+
+<div class="float-wrap" aria-hidden="true">
+<svg class="butterfly b1" viewBox="0 0 64 64"><g><ellipse cx="16" cy="32" rx="12" ry="8" fill="#ffd6e0" /><ellipse cx="48" cy="32" rx="12" ry="8" fill="#fff47a" /><circle cx="32" cy="32" r="4" fill="#ff8fb1" /></g></svg>
+<svg class="butterfly b2" viewBox="0 0 64 64"><g><ellipse cx="16" cy="32" rx="10" ry="7" fill="#bfe3ff" /><ellipse cx="48" cy="32" rx="10" ry="7" fill="#ffd6e0" /><circle cx="32" cy="32" r="3" fill="#ffb6c1" /></g></svg>
+<svg class="butterfly b3" viewBox="0 0 64 64"><g><ellipse cx="16" cy="32" rx="11" ry="8" fill="#e9ffc6" /><ellipse cx="48" cy="32" rx="11" ry="8" fill="#ffd6e0" /><circle cx="32" cy="32" r="3" fill="#ffaec9" /></g></svg>
+</div>
+
+<footer>✨ 点击每个字，找到完整词语后会朗读并在列表中标记 ✨</footer>
+
+<script>
+const ROWS=8,COLS=8;
+const targetWords=['我们','大家','学习','学校','识字','天空','树枝','喜欢'];
+let gridArr=Array.from({length:ROWS},()=>Array.from({length:COLS},()=>('')));
+let wordPositions={};
+let foundPositions={};
+const directions=[[0,1],[1,0],[0,-1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];
+
+function canPlace(r,c,dr,dc,chars){for(let i=0;i<chars.length;i++){const nr=r+dr*i,nc=c+dc*i;if(nr<0||nr>=ROWS||nc<0||nc>=COLS)return false;const cur=gridArr[nr][nc];if(cur&&cur!==chars[i])return false;}return true;}
+function placeWord(r,c,dr,dc,chars,word){wordPositions[word]=[];for(let i=0;i<chars.length;i++){const nr=r+dr*i,nc=c+dc*i;gridArr[nr][nc]=chars[i];wordPositions[word].push({r:nr,c:nc,index:i});}}
+function placeAll(){gridArr=Array.from({length:ROWS},()=>Array.from({length:COLS},()=>('')));wordPositions={};foundPositions={};
+for(const w of targetWords){const chars=w.split('');let placed=false;for(let t=0;t<300&&!placed;t++){const r=Math.floor(Math.random()*ROWS),c=Math.floor(Math.random()*COLS);const [dr,dc]=directions[Math.floor(Math.random()*directions.length)];if(canPlace(r,c,dr,dc,chars)){placeWord(r,c,dr,dc,chars,w);placed=true;}}if(!placed)console.warn('未能放置:',w);}
+const pool='的一是在不了有和人中大为上个国我以要他来用们生到作地出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经之进着等部度家里如水化高自二理起小物现加量都两机当使点从业本去把性好应开它合还因由其然前外天政四日那社事平形相全表样与关各线内数正心反明看原又么利比或但质气第向道命条只没结问意建月公无系军很情者最立代想已通并提直题程展五果料象员革位入常文总次品式活设及管特件长求老头基资边流路级少图山统接知较将组见计别她手角期根论运农指几九区强放决西被干做必战先回则任取据示';
+for(let r=0;r<ROWS;r++){for(let c=0;c<COLS;c++){if(!gridArr[r][c])gridArr[r][c]=pool.charAt(Math.floor(Math.random()*pool.length));}}}
+
+const gridEl=document.getElementById('grid'),wordListEl=document.getElementById('wordList');
+function render(){gridEl.innerHTML='';for(let r=0;r<ROWS;r++){for(let c=0;c<COLS;c++){const div=document.createElement('div');div.className='cell';div.textContent=gridArr[r][c];div.dataset.state='normal';div.dataset.r=r;div.dataset.c=c;div.addEventListener('click',()=>onCellClick(div));gridEl.appendChild(div);}}wordListEl.innerHTML='';for(const w of targetWords){const li=document.createElement('li');li.textContent=w;li.dataset.word=w;wordListEl.appendChild(li);}}
+
+function onCellClick(cell){const r=Number(cell.dataset.r),c=Number(cell.dataset.c);if(cell.dataset.state==='found'||cell.dataset.state==='correct')return;
+let belonged=null;for(const w of Object.keys(wordPositions)){for(const pos of wordPositions[w]){if(pos.r===r&&pos.c===c){belonged={word:w,pos};break;}}if(belonged)break;}
+if(belonged){cell.dataset.state='correct';foundPositions[`${r},${c}`]=true;speakText(gridArr[r][c]);showStarEffect(cell);
+const allFound=wordPositions[belonged.word].every(p=>foundPositions[`${p.r},${p.c}`]);if(allFound){markWordDone(belonged.word);wordPositions[belonged.word].forEach(p=>{const el=document.querySelector(`.cell[data-r="${p.r}"][data-c="${p.c}"]`);if(el)el.dataset.state='found';});speakText(belonged.word,1.0);}else{setTimeout(()=>{if(cell.dataset.state==='correct')cell.dataset.state='found';},400);}}else{cell.dataset.state='wrong';setTimeout(()=>{if(cell.dataset.state==='wrong')cell.dataset.state='normal';},450);}}
+
+function markWordDone(word){[...wordListEl.children].forEach(it=>{if(it.dataset.word===word)it.classList.add('done');});const allDone=targetWords.every(w=>{const li=[...wordListEl.children].find(ch=>ch.dataset.word===w);return li&&li.classList.contains('done');});if(allDone){setTimeout(()=>{alert('恭喜！全部找完啦 🎉');},100);}}
+
+function speakText(text,rate=0.85){if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=rate;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}
+
+function showStarEffect(cell){const rect=cell.getBoundingClientRect();const star=document.createElement('div');star.textContent='✨';star.style.position='fixed';star.style.left=(rect.left+rect.width/2)+'px';star.style.top=(rect.top-8)+'px';star.style.pointerEvents='none';star.style.fontSize='22px';star.style.transform='translate(-50%,0)';star.style.opacity='1';star.style.transition='transform 700ms ease-out, opacity 700ms ease-out';document.body.appendChild(star);requestAnimationFrame(()=>{star.style.transform='translate(-50%,-48px) scale(1.4)';star.style.opacity='0';});setTimeout(()=>star.remove(),800);}
+
+// ---------- 柔和背景音乐（自动播放 + 循环 + 渐入） ----------
+let audioCtx=null,musicPlaying=false,masterGain=null,musicNodes=[];
+function startMusic(){
+  if(musicPlaying)return;
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  masterGain=audioCtx.createGain();masterGain.gain.value=0.0;masterGain.connect(audioCtx.destination);
+  const freqs=[261.63,329.63,392.00]; // C4,E4,G4 柔和和弦
+  for(let i=0;i<freqs.length;i++){
+    const o=audioCtx.createOscillator();
+    const g=audioCtx.createGain();
+    o.type='sine';o.frequency.value=freqs[i];g.gain.value=0.0;o.connect(g);g.connect(masterGain);o.start();
+    musicNodes.push({o,g});
+  }
+  let step=0;
+  const chords=[[261.63,0.3,329.63,0.15,392.00,0.1],[293.66,0.25,369.99,0.12,440.00,0.1],[329.63,0.3,415.30,0.15,493.88,0.1]];
+  const timer=setInterval(()=>{
+    const chord=chords[step%chords.length];
+    for(let i=0;i<musicNodes.length;i++){
+      const gain=musicNodes[i].g;
+      gain.gain.cancelScheduledValues(audioCtx.currentTime);
+      gain.gain.linearRampToValueAtTime(chord[i*2+1],audioCtx.currentTime+0.5);
+    }
+    step++;
+  },1200);
+  musicNodes._timer=timer;
+  // 渐入淡入
+  const fadeInterval=setInterval(()=>{
+    if(masterGain.gain.value<0.08){masterGain.gain.value+=0.005;}else{clearInterval(fadeInterval);}
+  },100);
+  musicPlaying=true;
+}
+function stopMusic(){
+  if(!musicPlaying)return;
+  clearInterval(musicNodes._timer);
+  musicNodes.forEach(n=>{try{n.o.stop();}catch(e){}n.o.disconnect();n.g.disconnect();});
+  musicNodes=[];if(masterGain)masterGain.disconnect();if(audioCtx)audioCtx.close();
+  audioCtx=null;masterGain=null;musicPlaying=false;
+}
+let muted=false;
+function muteToggle(){muted=!muted;if(masterGain)masterGain.gain.value=muted?0.0:0.08;document.getElementById('muteBtn').textContent=muted?'取消静音':'静音';}
+
+document.getElementById('musicBtn').addEventListener('click',()=>{if(!musicPlaying){startMusic();document.getElementById('musicBtn').textContent='停止音乐';}else{stopMusic();document.getElementById('musicBtn').textContent='播放音乐';}});
+document.getElementById('muteBtn').addEventListener('click',()=>{muteToggle();});
+document.getElementById('resetBtn').addEventListener('click',()=>{resetGame();});
+
+function resetGame(){stopMusic();document.getElementById('musicBtn').textContent='播放音乐';muted=false;document.getElementById('muteBtn').textContent='静音';placeAll();render();}
+
+// 首次自动渲染并自动播放
+placeAll();render();
+window.addEventListener('load',()=>{startMusic();});
+</script>
+</body>
+</html>
